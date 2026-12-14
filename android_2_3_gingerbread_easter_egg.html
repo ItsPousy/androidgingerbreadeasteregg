@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Android 2.3 Gingerbread Easter Egg - Zombie art by Jack Larson</title>
+    <!-- Tailwind CSS para utilidades de layout responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Tipografía clásica tipo Droid Sans / Roboto / Sans-serif limpia */
+        @import url('https://fonts.googleapis.com/css2?family=Droid+Sans:wght@400;700&family=Inter:wght@400;500;600&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'Droid Sans', 'Inter', sans-serif;
+            overflow: hidden;
+        }
+
+        /* Canvas con sutil textura de lienzo físico */
+        #paintingCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            box-shadow: 0 0 45px rgba(0, 0, 0, 0.95);
+            cursor: pointer;
+        }
+
+        /* Estilo auténtico del Toast de Android 2.3 Gingerbread */
+        .gingerbread-toast {
+            background: rgba(58, 58, 58, 0.94);
+            border: 1.5px solid #787878;
+            box-shadow:
+                0 4px 14px rgba(0, 0, 0, 0.85),
+                inset 0 1px 0 rgba(255, 255, 255, 0.14);
+            color: #f2f2f2;
+            font-family: 'Droid Sans', 'Inter', sans-serif;
+            letter-spacing: 0.01em;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-black flex items-center justify-center min-h-screen w-screen overflow-hidden">
+
+    <!-- VISTA PRINCIPAL: PINTURA EN LA PARTE SUPERIOR/CENTRAL Y ESPACIO NEGRO INFERIOR PARA EL TOAST -->
+    <main id="easterEggView" class="w-full h-full flex flex-col items-center justify-between pt-2 sm:pt-4 pb-6 sm:pb-10 px-2 sm:px-4">
+        
+        <!-- Contenedor de la pintura centrado con proporción horizontal fiel (3:2) -->
+        <div id="canvasWrapper" class="relative w-full max-w-5xl aspect-[3/2] max-h-[72vh] flex items-center justify-center overflow-hidden rounded-sm">
+            <canvas id="paintingCanvas"></canvas>
+        </div>
+
+        <!-- Zona inferior negra donde aparece el Toast clásico al tocar la pintura -->
+        <div class="w-full flex-1 flex items-center justify-center min-h-[76px]">
+            <div
+                id="zombieToast"
+                role="status"
+                aria-live="polite"
+                class="gingerbread-toast opacity-0 pointer-events-none translate-y-1 px-6 sm:px-8 py-3 sm:py-3.5 rounded-lg text-base sm:text-xl md:text-2xl font-normal text-center"
+            >
+                Zombie art by Jack Larson
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        (function () {
+            const canvas = document.getElementById('paintingCanvas');
+            const ctx = canvas.getContext('2d');
+
+            // Generador pseudoaleatorio determinista para mantener las pinceladas consistentes
+            function createPRNG(seed) {
+                let s = seed % 2147483647;
+                if (s <= 0) s += 2147483646;
+                return function () {
+                    s = (s * 16807) % 2147483647;
+                    return (s - 1) / 2147483646;
+                };
+            }
+
+            // Pincelada expresionista con textura al óleo
+            function brushStroke(ctx, x1, y1, x2, y2, width, color, alpha, rand) {
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                const mx = (x1 + x2) * 0.5 + (rand() - 0.5) * width * 0.6;
+                const my = (y1 + y2) * 0.5 + (rand() - 0.5) * width * 0.6;
+
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.quadraticCurveTo(mx, my, x2, y2);
+                ctx.stroke();
+
+                // Trazo interno brillante para simular impasto de pintura
+                ctx.globalAlpha = alpha * 0.35;
+                ctx.lineWidth = width * 0.35;
+                ctx.beginPath();
+                ctx.moveTo(x1 + width * 0.1, y1 - width * 0.1);
+                ctx.lineTo(x2 + width * 0.1, y2 - width * 0.1);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Dibuja un zombi en segundo plano sosteniendo un teléfono móvil brillante
+            function drawBackgroundZombie(ctx, x, y, scale, rand, variant) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+
+                // Sombra en el suelo
+                ctx.fillStyle = 'rgba(15, 10, 12, 0.55)';
+                ctx.beginPath();
+                ctx.ellipse(0, 118, 28, 9, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Piernas / pantalones oscuros
+                const pantColors = ['#1d2336', '#252129', '#19293b', '#2b252c'];
+                const pColor = pantColors[variant % pantColors.length];
+                brushStroke(ctx, -11, 48, -15, 110, 14, pColor, 0.95, rand);
+                brushStroke(ctx, 11, 48, 16, 110, 14, pColor, 0.95, rand);
+
+                // Zapatos
+                brushStroke(ctx, -15, 112, -26, 116, 10, '#111111', 0.95, rand);
+                brushStroke(ctx, 16, 112, 26, 116, 10, '#111111', 0.95, rand);
+
+                // Torso con camisa blanca rasgada y manchas
+                brushStroke(ctx, 0, -5, 0, 52, 34, '#dcdad5', 0.95, rand);
+                brushStroke(ctx, -4, 4, -2, 48, 24, '#f0eee9', 0.85, rand);
+
+                // Corbata oscura desaliñada
+                brushStroke(ctx, 0, -2, 2, 36, 6, '#1a1a1d', 0.9, rand);
+
+                // Manchas rojizas/oscuras en la ropa
+                brushStroke(ctx, -8, 18, 9, 25, 8, '#6e2329', 0.55, rand);
+                brushStroke(ctx, 5, 34, -6, 42, 7, '#4a2e2b', 0.55, rand);
+
+                // Brazo izquierdo relajado
+                brushStroke(ctx, -18, 0, -25, 45, 10, '#d8d5ce', 0.92, rand);
+                brushStroke(ctx, -25, 45, -24, 56, 8, '#c7c9be', 0.9, rand);
+
+                // Brazo derecho levantado sosteniendo el smartphone
+                brushStroke(ctx, 18, 0, 30, -14, 10, '#d8d5ce', 0.92, rand);
+                brushStroke(ctx, 30, -14, 21, -34, 9, '#c9cbbd', 0.92, rand);
+
+                // Teléfono móvil con pantalla brillante amarilla/blanca
+                ctx.save();
+                ctx.translate(22, -38);
+                ctx.rotate(-0.25);
+                ctx.fillStyle = '#181818';
+                ctx.fillRect(-5, -9, 10, 18);
+                ctx.fillStyle = '#fff59d';
+                ctx.fillRect(-3.5, -7, 7, 14);
+                // Resplandor de la pantalla sobre el rostro
+                const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, 26);
+                glow.addColorStop(0, 'rgba(255, 244, 130, 0.7)');
+                glow.addColorStop(1, 'rgba(255, 244, 130, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(0, 0, 26, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+
+                // Cabeza pálida cadavérica
+                const headTone = variant % 2 === 0 ? '#e3e4dc' : '#d6d9c8';
+                ctx.fillStyle = headTone;
+                ctx.beginPath();
+                ctx.ellipse(0, -28, 17, 21, (variant % 3 - 1) * 0.08, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Sombras en mejillas y frente
+                brushStroke(ctx, -12, -26, -8, -16, 6, '#7a7582', 0.55, rand);
+                brushStroke(ctx, 12, -26, 8, -16, 6, '#7a7582', 0.55, rand);
+
+                // Cuencas oculares oscuras y pupilas
+                ctx.fillStyle = '#1a181c';
+                ctx.beginPath();
+                ctx.arc(-6, -31, 4.2, 0, Math.PI * 2);
+                ctx.arc(6, -31, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#f5f5dc';
+                ctx.beginPath();
+                ctx.arc(-6, -31, 1.5, 0, Math.PI * 2);
+                ctx.arc(6, -31, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Boca abierta oscura de zombi
+                ctx.fillStyle = '#241418';
+                ctx.beginPath();
+                ctx.ellipse(0, -17, 6.5, 5.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Dientes irregulares
+                ctx.fillStyle = '#ecebe4';
+                ctx.fillRect(-4, -21, 2, 2.5);
+                ctx.fillRect(1, -21, 2, 2.5);
+                ctx.fillRect(-2, -14.5, 2, 2);
+
+                ctx.restore();
+            }
+
+            // Dibuja al Hombre de Jengibre Zombi (izquierda en primer plano)
+            function drawZombieGingerbread(ctx, cx, cy, scale, rand) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.scale(scale, scale);
+
+                // Sombra proyectada en el suelo
+                ctx.fillStyle = 'rgba(18, 10, 10, 0.6)';
+                ctx.beginPath();
+                ctx.ellipse(0, 165, 115, 24, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Halo oscuro expresionista alrededor de la silueta
+                ctx.strokeStyle = 'rgba(42, 22, 24, 0.75)';
+                ctx.lineWidth = 44;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-88, -8);
+                ctx.lineTo(88, -4);
+                ctx.moveTo(0, -25);
+                ctx.lineTo(0, 62);
+                ctx.lineTo(-65, 145);
+                ctx.moveTo(0, 62);
+                ctx.lineTo(68, 148);
+                ctx.stroke();
+
+                // Cuerpo marrón galleta de jengibre con textura rica
+                const baseBrown = '#5c2c24';
+                const midBrown = '#6d352b';
+                const darkBrown = '#431d17';
+
+                // Extremidades base
+                ctx.strokeStyle = baseBrown;
+                ctx.lineWidth = 46;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // Brazos extendidos
+                ctx.beginPath();
+                ctx.moveTo(-88, -10);
+                ctx.quadraticCurveTo(-35, -4, 0, -4);
+                ctx.quadraticCurveTo(40, -4, 88, 2);
+                ctx.stroke();
+
+                // Torso y piernas abiertas
+                ctx.beginPath();
+                ctx.moveTo(0, -28);
+                ctx.lineTo(0, 56);
+                ctx.lineTo(-64, 144);
+                ctx.moveTo(0, 56);
+                ctx.lineTo(68, 148);
+                ctx.stroke();
+
+                // Relleno ancho del torso
+                ctx.fillStyle = baseBrown;
+                ctx.beginPath();
+                ctx.roundRect(-36, -24, 72, 92, 24);
+                ctx.fill();
+
+                // Pinceladas de volumen y sombreado en el cuerpo
+                for (let i = 0; i < 45; i++) {
+                    const bx = (rand() - 0.5) * 62;
+                    const by = -18 + rand() * 82;
+                    brushStroke(
+                        ctx,
+                        bx - 10,
+                        by,
+                        bx + 10,
+                        by + (rand() - 0.5) * 12,
+                        12,
+                        rand() > 0.45 ? midBrown : darkBrown,
+                        0.55,
+                        rand
+                    );
+                }
+
+                // Cabeza redonda grande de galleta
+                ctx.fillStyle = midBrown;
+                ctx.beginPath();
+                ctx.arc(-4, -84, 56, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Textura de pinceladas circulares en la cabeza
+                for (let i = 0; i < 32; i++) {
+                    const ang = rand() * Math.PI * 2;
+                    const rad = rand() * 44;
+                    const hx = -4 + Math.cos(ang) * rad;
+                    const hy = -84 + Math.sin(ang) * rad;
+                    brushStroke(
+                        ctx,
+                        hx - 9,
+                        hy - 4,
+                        hx + 9,
+                        hy + 5,
+                        13,
+                        rand() > 0.5 ? '#783c31' : '#4b211a',
+                        0.5,
+                        rand
+                    );
+                }
+
+                // Glaseado blanco ondulado en muñecas y tobillos
+                ctx.strokeStyle = '#f5f5f5';
+                ctx.lineWidth = 6.5;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                // Muñeca izquierda
+                ctx.beginPath();
+                ctx.moveTo(-76, -24);
+                ctx.quadraticCurveTo(-69, -15, -75, -8);
+                ctx.quadraticCurveTo(-68, 0, -76, 8);
+                ctx.stroke();
+
+                // Muñeca derecha
+                ctx.beginPath();
+                ctx.moveTo(74, -14);
+                ctx.quadraticCurveTo(68, -5, 75, 3);
+                ctx.quadraticCurveTo(67, 11, 74, 18);
+                ctx.stroke();
+
+                // Tobillo izquierdo
+                ctx.beginPath();
+                ctx.moveTo(-76, 125);
+                ctx.quadraticCurveTo(-66, 132, -62, 123);
+                ctx.quadraticCurveTo(-53, 131, -48, 141);
+                ctx.stroke();
+
+                // Tobillo derecho
+                ctx.beginPath();
+                ctx.moveTo(45, 140);
+                ctx.quadraticCurveTo(53, 130, 62, 137);
+                ctx.quadraticCurveTo(70, 128, 79, 134);
+                ctx.stroke();
+
+                // Corbatín (pajarita) blanco con contorno rojizo
+                ctx.fillStyle = '#f7f7f7';
+                ctx.strokeStyle = '#8a3c3c';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(-2, -16);
+                ctx.lineTo(-22, -27);
+                ctx.lineTo(-22, -5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(2, -16);
+                ctx.lineTo(22, -27);
+                ctx.lineTo(22, -5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(0, -16, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Dos botones blancos de glaseado en el pecho
+                ctx.fillStyle = '#f5f5f5';
+                ctx.beginPath();
+                ctx.arc(0, 14, 10.5, 0, Math.PI * 2);
+                ctx.arc(0, 44, 10.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Ojos amarillos brillantes con bordes oscuros de zombi
+                ctx.fillStyle = '#241210';
+                ctx.beginPath();
+                ctx.arc(-22, -92, 13.5, 0, Math.PI * 2);
+                ctx.arc(14, -92, 13.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#d4e619';
+                ctx.beginPath();
+                ctx.arc(-22, -92, 9.5, 0, Math.PI * 2);
+                ctx.arc(14, -92, 9.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Pupilas oscuras inquietantes
+                ctx.fillStyle = '#2d3306';
+                ctx.beginPath();
+                ctx.arc(-21, -92, 3, 0, Math.PI * 2);
+                ctx.arc(13, -92, 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Boca monstruosa con dientes afilados de glaseado
+                ctx.fillStyle = '#261113';
+                ctx.beginPath();
+                ctx.ellipse(-4, -56, 24, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#efefef';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Colmillos y dientes triangulares
+                ctx.fillStyle = '#f8f8f8';
+                const teethTop = [-21, -14, -7, 0, 7, 14];
+                teethTop.forEach((tx, idx) => {
+                    const h = idx % 2 === 0 ? 9 : 7;
+                    ctx.beginPath();
+                    ctx.moveTo(tx - 3, -67);
+                    ctx.lineTo(tx + 3, -67);
+                    ctx.lineTo(tx, -67 + h);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+
+                const teethBot = [-18, -11, -4, 3, 10];
+                teethBot.forEach((tx, idx) => {
+                    const h = idx % 2 === 1 ? 9 : 7;
+                    ctx.beginPath();
+                    ctx.moveTo(tx - 3, -45);
+                    ctx.lineTo(tx + 3, -45);
+                    ctx.lineTo(tx, -45 - h);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+
+                ctx.restore();
+            }
+
+            // Dibuja al robot Android (Bugdroid verde lima a la derecha)
+            function drawAndroidBugdroid(ctx, cx, cy, scale, rand) {
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.scale(scale, scale);
+
+                const androidGreen = '#88d818';
+                const highlightGreen = '#9be825';
+                const shadowGreen = '#5d9e0c';
+                const darkOutline = '#243809';
+
+                // Sombra proyectada en el suelo
+                ctx.fillStyle = 'rgba(15, 22, 10, 0.58)';
+                ctx.beginPath();
+                ctx.ellipse(0, 152, 95, 22, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Piernas
+                ctx.fillStyle = androidGreen;
+                ctx.strokeStyle = darkOutline;
+                ctx.lineWidth = 3.5;
+
+                // Pierna izquierda
+                ctx.beginPath();
+                ctx.roundRect(-48, 86, 32, 62, 16);
+                ctx.fill();
+                ctx.stroke();
+
+                // Pierna derecha
+                ctx.beginPath();
+                ctx.roundRect(14, 86, 32, 62, 16);
+                ctx.fill();
+                ctx.stroke();
+
+                // Brazos
+                // Brazo izquierdo
+                ctx.beginPath();
+                ctx.roundRect(-114, -46, 30, 96, 15);
+                ctx.fill();
+                ctx.stroke();
+
+                // Brazo derecho
+                ctx.beginPath();
+                ctx.roundRect(84, -46, 30, 96, 15);
+                ctx.fill();
+                ctx.stroke();
+
+                // Torso principal
+                ctx.beginPath();
+                ctx.moveTo(-78, -46);
+                ctx.lineTo(78, -46);
+                ctx.lineTo(78, 72);
+                ctx.quadraticCurveTo(78, 96, 52, 96);
+                ctx.lineTo(-52, 96);
+                ctx.quadraticCurveTo(-78, 96, -78, 72);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Pinceladas pictóricas verdes sobre el cuerpo
+                for (let i = 0; i < 40; i++) {
+                    const gx = (rand() - 0.5) * 130;
+                    const gy = -36 + rand() * 120;
+                    brushStroke(
+                        ctx,
+                        gx - 12,
+                        gy,
+                        gx + 12,
+                        gy + (rand() - 0.5) * 10,
+                        14,
+                        rand() > 0.4 ? highlightGreen : shadowGreen,
+                        0.42,
+                        rand
+                    );
+                }
+
+                // Sombra inferior del torso
+                brushStroke(ctx, -64, 86, 64, 86, 14, shadowGreen, 0.65, rand);
+
+                // Antenas superiores
+                ctx.strokeStyle = androidGreen;
+                ctx.lineWidth = 7.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-34, -108);
+                ctx.lineTo(-56, -142);
+                ctx.moveTo(34, -108);
+                ctx.lineTo(56, -142);
+                ctx.stroke();
+
+                // Cabeza semiesférica
+                ctx.fillStyle = androidGreen;
+                ctx.strokeStyle = darkOutline;
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.arc(0, -56, 78, Math.PI, 0, false);
+                ctx.quadraticCurveTo(0, -48, -78, -56);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Pinceladas de brillo en la cabeza
+                for (let i = 0; i < 22; i++) {
+                    const hx = (rand() - 0.5) * 110;
+                    const hy = -68 - rand() * 52;
+                    brushStroke(
+                        ctx,
+                        hx - 10,
+                        hy,
+                        hx + 10,
+                        hy,
+                        11,
+                        highlightGreen,
+                        0.45,
+                        rand
+                    );
+                }
+
+                // Franja oscura divisoria entre cabeza y torso
+                ctx.strokeStyle = '#1f2b12';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(-76, -55);
+                ctx.quadraticCurveTo(0, -46, 76, -55);
+                ctx.stroke();
+
+                // Ojos oscuros característicos de Android
+                ctx.fillStyle = '#1d2416';
+                ctx.beginPath();
+                ctx.ellipse(-34, -92, 6.5, 8, 0, 0, Math.PI * 2);
+                ctx.ellipse(34, -92, 6.5, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // Renderizado completo de la pintura al óleo
+            function renderPainting() {
+                const wrapper = document.getElementById('canvasWrapper');
+                const rect = wrapper.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                const width = Math.max(300, Math.floor(rect.width * dpr));
+                const height = Math.max(200, Math.floor(rect.height * dpr));
+
+                canvas.width = width;
+                canvas.height = height;
+
+                const rand = createPRNG(20101206); // Fecha de lanzamiento de Android 2.3 Gingerbread
+
+                ctx.save();
+                // Escala base normalizada a 1200x800
+                const sx = width / 1200;
+                const sy = height / 800;
+                ctx.scale(sx, sy);
+
+                // 1. FONDO BASE Y CIELO NOCTURNO AZUL INTENSO
+                const bgGrad = ctx.createLinearGradient(0, 0, 0, 800);
+                bgGrad.addColorStop(0, '#07226e');
+                bgGrad.addColorStop(0.22, '#1346a8');
+                bgGrad.addColorStop(0.38, '#2c1e26');
+                bgGrad.addColorStop(0.68, '#5e2e24');
+                bgGrad.addColorStop(1, '#4c3222');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, 1200, 800);
+
+                // Pinceladas expresionistas en el cielo azul (franja superior)
+                const skyColors = ['#0a2b82', '#1754c4', '#081b4b', '#276ee0', '#103794', '#050d24'];
+                for (let i = 0; i < 240; i++) {
+                    const x = rand() * 1200;
+                    const y = rand() * 210;
+                    const len = 35 + rand() * 85;
+                    const col = skyColors[Math.floor(rand() * skyColors.length)];
+                    brushStroke(
+                        ctx,
+                        x - len * 0.5,
+                        y + (rand() - 0.5) * 18,
+                        x + len * 0.5,
+                        y + (rand() - 0.5) * 18,
+                        18 + rand() * 24,
+                        col,
+                        0.72,
+                        rand
+                    );
+                }
+
+                // Horizonte oscuro con árboles/siluetas nocturnas
+                for (let i = 0; i < 140; i++) {
+                    const x = rand() * 1200;
+                    const y = 140 + rand() * 150;
+                    brushStroke(
+                        ctx,
+                        x,
+                        y - 30,
+                        x + (rand() - 0.5) * 25,
+                        y + 40,
+                        22 + rand() * 28,
+                        rand() > 0.35 ? '#16131c' : '#281d26',
+                        0.75,
+                        rand
+                    );
+                }
+
+                // 2. SUELO PICTÓRICO CON TEXTURAS OCRE, ROJIZAS, VERDOSAS Y PÚRPURAS
+                const groundColors = [
+                    '#753224', '#8f4726', '#543528', '#6b5324',
+                    '#4a2638', '#9e5c29', '#382c26', '#7d392d', '#5c5e27'
+                ];
+                for (let i = 0; i < 420; i++) {
+                    const x = rand() * 1200;
+                    const y = 260 + rand() * 540;
+                    const len = 45 + rand() * 110;
+                    const col = groundColors[Math.floor(rand() * groundColors.length)];
+                    brushStroke(
+                        ctx,
+                        x - len * 0.5,
+                        y + (rand() - 0.5) * 24,
+                        x + len * 0.5,
+                        y + (rand() - 0.5) * 24,
+                        20 + rand() * 34,
+                        col,
+                        0.68,
+                        rand
+                    );
+                }
+
+                // 3. MULTITUD DE ZOMBIS EN EL FONDO CON TELÉFONOS MÓVILES
+                const bgZombies = [
+                    { x: 465, y: 110, s: 0.42, v: 0 },
+                    { x: 145, y: 145, s: 0.58, v: 1 },
+                    { x: 540, y: 165, s: 0.72, v: 2 },
+                    { x: 1055, y: 205, s: 0.78, v: 3 },
+                    { x: 290, y: 235, s: 0.88, v: 1 },
+                    { x: 690, y: 245, s: 0.90, v: 0 },
+                    { x: 55, y: 280, s: 1.05, v: 2 },
+                    { x: 605, y: 315, s: 1.05, v: 3 },
+                    { x: 165, y: 365, s: 1.32, v: 0 },
+                    { x: 1145, y: 345, s: 1.38, v: 1 }
+                ];
+
+                bgZombies.forEach((z) => {
+                    drawBackgroundZombie(ctx, z.x, z.y, z.s, rand, z.v);
+                });
+
+                // 4. PERSONAJES PRINCIPALES EN PRIMER PLANO
+                // Hombre de jengibre zombi (izquierda-centro)
+                drawZombieGingerbread(ctx, 435, 485, 1.56, rand);
+
+                // Robot Android verde lima (derecha-centro)
+                drawAndroidBugdroid(ctx, 835, 455, 1.65, rand);
+
+                // 5. PINCELADAS FINALES DE INTEGRACIÓN ATMOSFÉRICA Y TEXTURA DE LIENZO
+                for (let i = 0; i < 95; i++) {
+                    const x = rand() * 1200;
+                    const y = 620 + rand() * 180;
+                    brushStroke(
+                        ctx,
+                        x - 30,
+                        y,
+                        x + 30,
+                        y + (rand() - 0.5) * 12,
+                        14,
+                        rand() > 0.5 ? '#8a4e24' : '#3a2229',
+                        0.28,
+                        rand
+                    );
+                }
+
+                // Sutil viñeta de borde de pintura
+                const vignette = ctx.createRadialGradient(600, 400, 380, 600, 400, 740);
+                vignette.addColorStop(0, 'rgba(0,0,0,0)');
+                vignette.addColorStop(1, 'rgba(0,0,0,0.32)');
+                ctx.fillStyle = vignette;
+                ctx.fillRect(0, 0, 1200, 800);
+
+                ctx.restore();
+            }
+
+            // Renderizado inicial y actualización responsiva al redimensionar pantalla
+            window.addEventListener('resize', renderPainting);
+            window.addEventListener('load', renderPainting);
+
+            // Ejecución inmediata por si el DOM ya está cargado
+            renderPainting();
+
+            // Mostrar el Toast clásico de Android 2.3 al hacer clic o tocar la imagen
+            const zombieToast = document.getElementById('zombieToast');
+            let toastTimeout = null;
+
+            function showGingerbreadToast() {
+                if (!zombieToast) return;
+
+                // Mostrar suavemente en el espacio negro inferior
+                zombieToast.classList.remove('opacity-0', 'translate-y-1', 'pointer-events-none');
+                zombieToast.classList.add('opacity-100', 'translate-y-0');
+
+                // Reiniciar temporizador de auto-ocultado (~3 segundos, como en Android 2.3)
+                if (toastTimeout) {
+                    clearTimeout(toastTimeout);
+                }
+                toastTimeout = setTimeout(() => {
+                    zombieToast.classList.remove('opacity-100', 'translate-y-0');
+                    zombieToast.classList.add('opacity-0', 'translate-y-1', 'pointer-events-none');
+                }, 3000);
+            }
+
+            canvas.addEventListener('click', showGingerbreadToast);
+        })();
+    </script>
+</body>
+</html>
